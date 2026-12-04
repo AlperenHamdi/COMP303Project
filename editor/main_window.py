@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QGroupBox
 )
+from PySide6.QtCore import Qt
 
 from editor.grid_widget import GridWidget
 
@@ -20,21 +21,16 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("Level Editor")
-        self.resize(1000, 700)
+        self.resize(1250, 750)
 
         self.grid = GridWidget()
 
+        # -------------------------
+        # Tool buttons
+        # -------------------------
+
         self.wall_button = QPushButton("Wall")
         self.player_button = QPushButton("Player")
-
-        self.up_button = QPushButton("Up")
-        self.down_button = QPushButton("Down")
-        self.left_button = QPushButton("Left")
-        self.right_button = QPushButton("Right")
-
-        self.clear_button = QPushButton("Clear Level")
-        self.save_button = QPushButton("Save Level")
-        self.load_button = QPushButton("Load Level")
 
         self.wall_button.setCheckable(True)
         self.player_button.setCheckable(True)
@@ -44,18 +40,38 @@ class MainWindow(QMainWindow):
         self.wall_button.clicked.connect(self.select_wall_tool)
         self.player_button.clicked.connect(self.select_player_tool)
 
+        # -------------------------
+        # Direction buttons
+        # -------------------------
+
+        self.up_button = QPushButton("Up")
+        self.down_button = QPushButton("Down")
+        self.left_button = QPushButton("Left")
+        self.right_button = QPushButton("Right")
+
         self.up_button.clicked.connect(
             lambda: self.set_player_direction("up")
         )
+
         self.down_button.clicked.connect(
             lambda: self.set_player_direction("down")
         )
+
         self.left_button.clicked.connect(
             lambda: self.set_player_direction("left")
         )
+
         self.right_button.clicked.connect(
             lambda: self.set_player_direction("right")
         )
+
+        # -------------------------
+        # Level buttons
+        # -------------------------
+
+        self.clear_button = QPushButton("Clear Level")
+        self.save_button = QPushButton("Save Level")
+        self.load_button = QPushButton("Load Level")
 
         self.clear_button.clicked.connect(self.clear_level)
         self.save_button.clicked.connect(self.save_level)
@@ -63,40 +79,160 @@ class MainWindow(QMainWindow):
 
         self.grid.set_tool("wall")
 
+        # -------------------------
+        # Tools panel
+        # -------------------------
+
         tools_box = QGroupBox("Tools")
-        tools_layout = QHBoxLayout()
+
+        tools_layout = QVBoxLayout()
+        tools_layout.setSpacing(10)
+
         tools_layout.addWidget(self.wall_button)
         tools_layout.addWidget(self.player_button)
+
         tools_box.setLayout(tools_layout)
 
+        # -------------------------
+        # Player direction panel
+        # -------------------------
+
         direction_box = QGroupBox("Player Direction")
-        direction_layout = QHBoxLayout()
+
+        direction_layout = QVBoxLayout()
+        direction_layout.setSpacing(10)
+
         direction_layout.addWidget(self.up_button)
         direction_layout.addWidget(self.down_button)
         direction_layout.addWidget(self.left_button)
         direction_layout.addWidget(self.right_button)
+
         direction_box.setLayout(direction_layout)
 
+        # -------------------------
+        # Level panel
+        # -------------------------
+
         level_box = QGroupBox("Level")
-        level_layout = QHBoxLayout()
+
+        level_layout = QVBoxLayout()
+        level_layout.setSpacing(10)
+
         level_layout.addWidget(self.clear_button)
         level_layout.addWidget(self.save_button)
         level_layout.addWidget(self.load_button)
+
         level_box.setLayout(level_layout)
 
-        toolbar = QHBoxLayout()
-        toolbar.addWidget(tools_box)
-        toolbar.addWidget(direction_box)
-        toolbar.addWidget(level_box)
+        # -------------------------
+        # Right sidebar
+        # -------------------------
 
-        layout = QVBoxLayout()
-        layout.addLayout(toolbar)
-        layout.addWidget(self.grid)
+        sidebar = QVBoxLayout()
+        sidebar.setSpacing(16)
+
+        sidebar.addWidget(tools_box)
+        sidebar.addWidget(direction_box)
+        sidebar.addWidget(level_box)
+
+        sidebar.addStretch()
+
+        sidebar_widget = QWidget()
+        sidebar_widget.setLayout(sidebar)
+        sidebar_widget.setFixedWidth(300)
+
+        # -------------------------
+        # Grid container
+        # -------------------------
+
+        grid_container = QWidget()
+
+        grid_layout = QVBoxLayout()
+        grid_layout.setContentsMargins(0, 0, 0, 0)
+
+        grid_layout.addWidget(
+            self.grid,
+            alignment=Qt.AlignCenter
+        )
+
+        grid_container.setLayout(grid_layout)
+
+        # -------------------------
+        # Main layout
+        # -------------------------
+
+        main_layout = QHBoxLayout()
+        main_layout.setContentsMargins(16, 16, 16, 16)
+        main_layout.setSpacing(18)
+
+        main_layout.addWidget(grid_container, 1)
+        main_layout.addWidget(sidebar_widget)
 
         container = QWidget()
-        container.setLayout(layout)
+        container.setLayout(main_layout)
 
         self.setCentralWidget(container)
+
+        # -------------------------
+        # Purple theme
+        # -------------------------
+
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #EDE7F6;
+            }
+
+            QWidget {
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display";
+                font-size: 14px;
+                color: #30243F;
+            }
+
+            QGroupBox {
+                background-color: #F8F5FF;
+                border: 1px solid #C9BCE8;
+                border-radius: 12px;
+                margin-top: 12px;
+                padding: 16px 12px 12px 12px;
+                font-weight: bold;
+                color: #4B3869;
+            }
+
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 14px;
+                padding: 0 6px;
+                color: #5B3F8C;
+            }
+
+            QPushButton {
+                background-color: #DDD5EE;
+                border: 1px solid #C4B5DF;
+                border-radius: 9px;
+                padding: 10px 12px;
+                min-height: 24px;
+                font-weight: 600;
+                color: #44345A;
+            }
+
+            QPushButton:hover {
+                background-color: #D0C3E8;
+            }
+
+            QPushButton:pressed {
+                background-color: #C2B1DF;
+            }
+
+            QPushButton:checked {
+                background-color: #9B5DE5;
+                border: 1px solid #7B3FC6;
+                color: white;
+            }
+
+            QPushButton:checked:hover {
+                background-color: #8D4DD4;
+            }
+        """)
 
         self.show()
         self.raise_()

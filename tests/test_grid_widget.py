@@ -18,6 +18,16 @@ def app():
     return application
 
 
+def create_mouse_event(event_type, x, y, button=Qt.LeftButton):
+    return QMouseEvent(
+        event_type,
+        QPoint(x, y),
+        button,
+        button,
+        Qt.NoModifier
+    )
+
+
 def test_grid_starts_empty(app):
     grid = GridWidget()
 
@@ -29,48 +39,86 @@ def test_grid_starts_empty(app):
 def test_wall_can_be_added(app):
     grid = GridWidget()
 
-    grid.walls.add((2, 3))
+    grid.set_tool("wall")
 
-    assert (2, 3) in grid.walls
+    event = create_mouse_event(
+        QMouseEvent.Type.MouseButtonPress,
+        100,
+        100
+    )
+
+    grid.mousePressEvent(event)
+
+    assert (2, 2) in grid.walls
 
 
 def test_wall_can_be_removed(app):
     grid = GridWidget()
 
-    grid.walls.add((2, 3))
-    grid.walls.remove((2, 3))
+    grid.set_tool("wall")
+    grid.walls.add((2, 2))
 
-    assert (2, 3) not in grid.walls
+    event = create_mouse_event(
+        QMouseEvent.Type.MouseButtonPress,
+        100,
+        100
+    )
+
+    grid.mousePressEvent(event)
+
+    assert (2, 2) not in grid.walls
 
 
 def test_player_can_be_placed(app):
     grid = GridWidget()
 
-    grid.player_position = (5, 7)
-
-    assert grid.player_position == (5, 7)
-
-
-def test_player_cannot_be_on_wall(app):
-    grid = GridWidget()
-
-    grid.walls.add((5, 7))
-
     grid.set_tool("player")
 
-    assert (5, 7) in grid.walls
+    event = create_mouse_event(
+        QMouseEvent.Type.MouseButtonPress,
+        220,
+        140
+    )
+
+    grid.mousePressEvent(event)
+
+    assert grid.player_position == (3, 5)
+
+
+def test_player_cannot_be_placed_on_wall(app):
+    grid = GridWidget()
+
+    grid.walls.add((3, 5))
+    grid.set_tool("player")
+
+    event = create_mouse_event(
+        QMouseEvent.Type.MouseButtonPress,
+        220,
+        140
+    )
+
+    grid.mousePressEvent(event)
+
     assert grid.player_position is None
+    assert (3, 5) in grid.walls
 
 
 def test_wall_cannot_be_placed_on_player(app):
     grid = GridWidget()
 
-    grid.player_position = (5, 7)
-
+    grid.player_position = (3, 5)
     grid.set_tool("wall")
 
-    assert grid.player_position == (5, 7)
-    assert (5, 7) not in grid.walls
+    event = create_mouse_event(
+        QMouseEvent.Type.MouseButtonPress,
+        220,
+        140
+    )
+
+    grid.mousePressEvent(event)
+
+    assert grid.player_position == (3, 5)
+    assert (3, 5) not in grid.walls
 
 
 def test_player_direction_can_change(app):
@@ -105,7 +153,9 @@ def test_wall_tool_can_toggle_wall(app):
     cell = (2, 3)
 
     grid.walls.add(cell)
+
     assert cell in grid.walls
 
     grid.walls.remove(cell)
+
     assert cell not in grid.walls

@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QWidget
-from PySide6.QtGui import QPainter, QPolygon
+from PySide6.QtGui import QPainter, QPolygon, QColor, QPen
 from PySide6.QtCore import Qt, QPoint
 
 
@@ -36,21 +36,47 @@ class GridWidget(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
 
+        # Main grid background
+        painter.fillRect(
+            self.rect(),
+            QColor("#F6F2FF")
+        )
+
+        # Grid lines
+        grid_pen = QPen(QColor("#C5B7E3"))
+        grid_pen.setWidth(1)
+        painter.setPen(grid_pen)
+
         for row in range(self.rows):
             for column in range(self.columns):
+
                 x = column * self.cell_size
                 y = row * self.cell_size
 
+                # Wall
                 if (row, column) in self.walls:
+
                     painter.fillRect(
-                        x,
-                        y,
-                        self.cell_size,
-                        self.cell_size,
-                        Qt.darkGray
+                        x + 2,
+                        y + 2,
+                        self.cell_size - 4,
+                        self.cell_size - 4,
+                        QColor("#8066A8")
                     )
 
-                painter.setPen(Qt.black)
+                    painter.setPen(
+                        QPen(QColor("#9B84BE"), 1)
+                    )
+
+                    painter.drawLine(
+                        x + 3,
+                        y + 3,
+                        x + self.cell_size - 4,
+                        y + 3
+                    )
+
+                    painter.setPen(grid_pen)
+
                 painter.drawRect(
                     x,
                     y,
@@ -58,7 +84,9 @@ class GridWidget(QWidget):
                     self.cell_size
                 )
 
+        # Player
         if self.player_position is not None:
+
             row, column = self.player_position
 
             x = column * self.cell_size
@@ -68,37 +96,60 @@ class GridWidget(QWidget):
             center_y = y + self.cell_size // 2
 
             if self.player_direction == "right":
+
                 player_shape = QPolygon([
-                    QPoint(center_x + 12, center_y),
-                    QPoint(center_x - 8, center_y - 10),
-                    QPoint(center_x - 8, center_y + 10)
+                    QPoint(center_x + 13, center_y),
+                    QPoint(center_x - 9, center_y - 11),
+                    QPoint(center_x - 9, center_y + 11)
                 ])
 
             elif self.player_direction == "left":
+
                 player_shape = QPolygon([
-                    QPoint(center_x - 12, center_y),
-                    QPoint(center_x + 8, center_y - 10),
-                    QPoint(center_x + 8, center_y + 10)
+                    QPoint(center_x - 13, center_y),
+                    QPoint(center_x + 9, center_y - 11),
+                    QPoint(center_x + 9, center_y + 11)
                 ])
 
             elif self.player_direction == "up":
+
                 player_shape = QPolygon([
-                    QPoint(center_x, center_y - 12),
-                    QPoint(center_x - 10, center_y + 8),
-                    QPoint(center_x + 10, center_y + 8)
+                    QPoint(center_x, center_y - 13),
+                    QPoint(center_x - 11, center_y + 9),
+                    QPoint(center_x + 11, center_y + 9)
                 ])
 
             else:
+
                 player_shape = QPolygon([
-                    QPoint(center_x, center_y + 12),
-                    QPoint(center_x - 10, center_y - 8),
-                    QPoint(center_x + 10, center_y - 8)
+                    QPoint(center_x, center_y + 13),
+                    QPoint(center_x - 11, center_y - 9),
+                    QPoint(center_x + 11, center_y - 9)
                 ])
 
-            painter.setBrush(Qt.blue)
+            painter.setBrush(QColor("#A855F7"))
+            painter.setPen(
+                QPen(QColor("#7136A8"), 2)
+            )
+
             painter.drawPolygon(player_shape)
 
+        # Thick visual border around the editor grid
+        border_pen = QPen(QColor("#6D4AA0"))
+        border_pen.setWidth(6)
+
+        painter.setPen(border_pen)
+        painter.setBrush(Qt.NoBrush)
+
+        painter.drawRect(
+            3,
+            3,
+            self.columns * self.cell_size - 6,
+            self.rows * self.cell_size - 6
+        )
+
     def get_cell_from_position(self, position):
+
         column = int(position.x() // self.cell_size)
         row = int(position.y() // self.cell_size)
 
@@ -108,6 +159,7 @@ class GridWidget(QWidget):
         return row, column
 
     def paint_wall(self, cell):
+
         if cell is None:
             return
 
@@ -160,12 +212,15 @@ class GridWidget(QWidget):
     def mouseMoveEvent(self, event):
 
         if self.current_tool == "wall" and self.is_drawing:
+
             cell = self.get_cell_from_position(event.position())
+
             self.paint_wall(cell)
 
     def mouseReleaseEvent(self, event):
 
         if event.button() == Qt.LeftButton:
+
             self.is_drawing = False
             self.drawing_mode = None
 
