@@ -1,0 +1,188 @@
+from PySide6.QtWidgets import QWidget
+from PySide6.QtGui import QPainter, QPolygon
+from PySide6.QtCore import Qt, QPoint
+
+
+class GridWidget(QWidget):
+
+    def __init__(self):
+        super().__init__()
+
+        self.cell_size = 40
+        self.rows = 15
+        self.columns = 20
+
+        self.walls = set()
+        self.player_position = None
+        self.player_direction = "right"
+
+        self.current_tool = "wall"
+
+        self.setMinimumSize(
+            self.columns * self.cell_size,
+            self.rows * self.cell_size
+        )
+
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setMouseTracking(True)
+
+        self.is_drawing = False
+        self.drawing_mode = None
+
+    def set_tool(self, tool):
+        self.current_tool = tool
+        self.setFocus()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+
+        for row in range(self.rows):
+            for column in range(self.columns):
+                x = column * self.cell_size
+                y = row * self.cell_size
+
+                if (row, column) in self.walls:
+                    painter.fillRect(
+                        x,
+                        y,
+                        self.cell_size,
+                        self.cell_size,
+                        Qt.darkGray
+                    )
+
+                painter.setPen(Qt.black)
+                painter.drawRect(
+                    x,
+                    y,
+                    self.cell_size,
+                    self.cell_size
+                )
+
+        if self.player_position is not None:
+            row, column = self.player_position
+
+            x = column * self.cell_size
+            y = row * self.cell_size
+
+            center_x = x + self.cell_size // 2
+            center_y = y + self.cell_size // 2
+
+            if self.player_direction == "right":
+                player_shape = QPolygon([
+                    QPoint(center_x + 12, center_y),
+                    QPoint(center_x - 8, center_y - 10),
+                    QPoint(center_x - 8, center_y + 10)
+                ])
+
+            elif self.player_direction == "left":
+                player_shape = QPolygon([
+                    QPoint(center_x - 12, center_y),
+                    QPoint(center_x + 8, center_y - 10),
+                    QPoint(center_x + 8, center_y + 10)
+                ])
+
+            elif self.player_direction == "up":
+                player_shape = QPolygon([
+                    QPoint(center_x, center_y - 12),
+                    QPoint(center_x - 10, center_y + 8),
+                    QPoint(center_x + 10, center_y + 8)
+                ])
+
+            else:
+                player_shape = QPolygon([
+                    QPoint(center_x, center_y + 12),
+                    QPoint(center_x - 10, center_y - 8),
+                    QPoint(center_x + 10, center_y - 8)
+                ])
+
+            painter.setBrush(Qt.blue)
+            painter.drawPolygon(player_shape)
+
+    def get_cell_from_position(self, position):
+        column = int(position.x() // self.cell_size)
+        row = int(position.y() // self.cell_size)
+
+        if not (0 <= row < self.rows and 0 <= column < self.columns):
+            return None
+
+        return row, column
+
+    def paint_wall(self, cell):
+        if cell is None:
+            return
+
+        if cell == self.player_position:
+            return
+
+        if self.drawing_mode == "add":
+            self.walls.add(cell)
+
+        elif self.drawing_mode == "remove":
+            self.walls.discard(cell)
+
+        self.update()
+
+    def mousePressEvent(self, event):
+
+        cell = self.get_cell_from_position(event.position())
+
+        if cell is None:
+            return
+
+        if self.current_tool == "wall":
+
+            if event.button() == Qt.LeftButton:
+
+                if cell == self.player_position:
+                    return
+
+                self.is_drawing = True
+
+                if cell in self.walls:
+                    self.drawing_mode = "remove"
+                else:
+                    self.drawing_mode = "add"
+
+                self.paint_wall(cell)
+
+        elif self.current_tool == "player":
+
+            if event.button() == Qt.LeftButton:
+
+                if cell in self.walls:
+                    return
+
+                self.player_position = cell
+
+        self.setFocus()
+        self.update()
+
+    def mouseMoveEvent(self, event):
+
+        if self.current_tool == "wall" and self.is_drawing:
+            cell = self.get_cell_from_position(event.position())
+            self.paint_wall(cell)
+
+    def mouseReleaseEvent(self, event):
+
+        if event.button() == Qt.LeftButton:
+            self.is_drawing = False
+            self.drawing_mode = None
+
+    def keyPressEvent(self, event):
+
+        if self.current_tool == "player":
+
+            if event.key() == Qt.Key_Right:
+                self.player_direction = "right"
+
+            elif event.key() == Qt.Key_Left:
+                self.player_direction = "left"
+
+            elif event.key() == Qt.Key_Up:
+                self.player_direction = "up"
+
+            elif event.key() == Qt.Key_Down:
+                self.player_direction = "down"
+
+            self.update()
