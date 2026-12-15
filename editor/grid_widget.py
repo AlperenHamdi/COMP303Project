@@ -1,9 +1,12 @@
+from pathlib import Path
+
 from PySide6.QtWidgets import QWidget
-from PySide6.QtGui import QPainter, QPolygon, QColor, QPen
-from PySide6.QtCore import Qt, QPoint
+from PySide6.QtGui import QPainter, QPixmap, QPolygon, QColor, QPen
+from PySide6.QtCore import Qt, QPoint, Signal
 
 
 class GridWidget(QWidget):
+    level_changed = Signal()
 
     def __init__(self):
         super().__init__()
@@ -13,6 +16,9 @@ class GridWidget(QWidget):
         self.columns = 20
 
         self.walls = set()
+        self.wall_types = {}
+        self.current_wall_type = 1
+        self.texture_pixmaps = {}
         self.player_position = None
         self.player_direction = "right"
 
@@ -32,6 +38,57 @@ class GridWidget(QWidget):
     def set_tool(self, tool):
         self.current_tool = tool
         self.setFocus()
+
+    def set_wall_type(self, wall_type):
+        self.current_wall_type = int(wall_type)
+
+    def get_wall_type(self, cell):
+        if cell not in self.walls:
+            return 0
+        return self.wall_types.get(cell, 1)
+
+    def set_texture_map(self, texture_map, resources_dir="resources"):
+        """Load scaled QPixmap thumbnails for each wall ID in `texture_map`."""
+        self.texture_pixmaps.clear()
+        res_path = Path(resources_dir)
+        thumb_size = self.cell_size - 4
+        for raw_id, filename in texture_map.items():
+            wall_id = int(raw_id)
+            for candidate in (Path(filename), res_path / filename):
+                if candidate.is_file():
+                    pixmap = QPixmap(str(candidate))
+                    if not pixmap.isNull():
+                        self.texture_pixmaps[wall_id] = pixmap.scaled(
+                            thumb_size,
+                            thumb_size,
+                            Qt.IgnoreAspectRatio,
+                            Qt.SmoothTransformation,
+                        )
+                    break
+        self.update()
+
+    def resize_grid(self, rows, columns):
+        """Resize grid dimensions and discard walls/player outside new bounds."""
+        rows = max(3, int(rows))
+        columns = max(3, int(columns))
+        self.rows = rows
+        self.columns = columns
+        self.walls = {
+            (r, c) for (r, c) in self.walls
+            if 0 <= r < rows and 0 <= c < columns
+        }
+        self.wall_types = {
+            cell: wtype for cell, wtype in self.wall_types.items()
+            if cell in self.walls
+        }
+        if self.player_position is not None:
+            pr, pc = self.player_position
+            if not (0 <= pr < rows and 0 <= pc < columns):
+                self.player_position = None
+
+        self.setFixedSize(self.columns * self.cell_size, self.rows * self.cell_size)
+        self.update()
+        self.level_changed.emit()
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -55,25 +112,28 @@ class GridWidget(QWidget):
 
                 # Wall
                 if (row, column) in self.walls:
-
-                    painter.fillRect(
-                        x + 2,
-                        y + 2,
-                        self.cell_size - 4,
-                        self.cell_size - 4,
-                        QColor("#8066A8")
-                    )
-
-                    painter.setPen(
-                        QPen(QColor("#9B84BE"), 1)
-                    )
-
-                    painter.drawLine(
-                        x + 3,
-                        y + 3,
-                        x + self.cell_size - 4,
-                        y + 3
-                    )
+                    wall_id = self.get_wall_type((row, column))
+                    pixmap = self.texture_pixmaps.get(wall_id)
+                    if pixmap is not None:
+                        painter.drawPixmap(x + 2, y + 2, pixmap)
+                    else:
+                        fallback_color = (
+                            QColor("#8066A8") if wall_id == 1 else QColor("#64748B")
+                        )
+                        painter.fillRect(
+                            x + 2,
+                            y + 2,
+                            self.cell_size - 4,
+                            self.cell_size - 4,
+                            fallback_color,
+                        )
+                        painter.setPen(QPen(QColor("#9B84BE"), 1))
+                        painter.drawLine(
+                            x + 3,
+                            y + 3,
+                            x + self.cell_size - 4,
+                            y + 3,
+                        )
 
                     painter.setPen(grid_pen)
 
@@ -168,11 +228,14 @@ class GridWidget(QWidget):
 
         if self.drawing_mode == "add":
             self.walls.add(cell)
+            self.wall_types[cell] = self.current_wall_type
 
         elif self.drawing_mode == "remove":
             self.walls.discard(cell)
+            self.wall_types.pop(cell, None)
 
         self.update()
+        self.level_changed.emit()
 
     def mousePressEvent(self, event):
 
@@ -190,7 +253,7 @@ class GridWidget(QWidget):
 
                 self.is_drawing = True
 
-                if cell in self.walls:
+                if cell in self.walls and self.get_wall_type(cell) == self.current_wall_type:
                     self.drawing_mode = "remove"
                 else:
                     self.drawing_mode = "add"
@@ -205,6 +268,7 @@ class GridWidget(QWidget):
                     return
 
                 self.player_position = cell
+                self.level_changed.emit()
 
         self.setFocus()
         self.update()
@@ -241,3 +305,4 @@ class GridWidget(QWidget):
                 self.player_direction = "down"
 
             self.update()
+            self.level_changed.emit()

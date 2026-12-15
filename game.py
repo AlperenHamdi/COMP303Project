@@ -1,11 +1,15 @@
 import math
+import sys
 import pygame
 
 from level.loader import load_level
-from engine.map_renderer import draw_map
+from engine.map_renderer import compute_fit_tile_size, draw_map, draw_minimap
 from engine.player import Player
 from engine.movement import move_player
-from engine.input_handler import InputHandler
+from engine.input_handler import CLASSIC_MODE, FPS_MODE, InputHandler
+from engine.raycaster import Raycaster
+from engine.textures import TextureManager
+from engine.renderer3d import Renderer3D
 
 
 SCREEN_WIDTH = 1000
@@ -17,8 +21,9 @@ TILE_SIZE = 70
 def run_game(level_path="levels/example.json"):
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-    pygame.display.set_caption("COMP303 Project")
+    pygame.display.set_caption("COMP303 Project - 3D Raycaster")
     clock = pygame.time.Clock()
+    font = pygame.font.SysFont("consolas", 14) or pygame.font.Font(None, 18)
 
     level = load_level(level_path)
 
@@ -27,40 +32,103 @@ def run_game(level_path="levels/example.json"):
     input_handler = InputHandler()
     input_handler.lock_mouse()
 
+    raycaster = Raycaster(fov_degrees=66.0)
+    texture_manager = TextureManager()
+    texture_manager.load_from_level(level)
+    renderer = Renderer3D(raycaster, texture_manager, ray_step=2)
+
+    view_3d = True
+    show_minimap = True
+
     running = True
     while running:
-        dt = clock.tick(FPS) / 1000
+        dt = clock.tick(FPS) / 1000.0
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_v:
+                    view_3d = not view_3d
+                elif event.key == pygame.K_m:
+                    show_minimap = not show_minimap
+                elif event.key == pygame.K_t:
+                    renderer.textured = not renderer.textured
+                elif event.key == pygame.K_c:
+                    if input_handler.mode == FPS_MODE:
+                        input_handler.mode = CLASSIC_MODE
+                        input_handler.unlock_mouse()
+                    else:
+                        input_handler.mode = FPS_MODE
+                        input_handler.lock_mouse()
             input_handler.handle_event(event)
 
         forward, strafe, turn = input_handler.get_intent(player, dt)
         player.rotate(turn)
         move_player(player, level["map"], forward, strafe, dt)
 
-        # Gecici: draw_map oyuncuyu level["player"]'dan okuyor
         level["player"]["x"] = player.x
         level["player"]["y"] = player.y
 
-        screen.fill((20, 20, 25))
-        draw_map(screen, level)
-        draw_direction(screen, level, player)
+        if view_3d:
+            hits = renderer.render(screen, player, level["map"])
+            draw_crosshair(screen)
+            if show_minimap:
+                draw_minimap(screen, level, player, hits=hits)
+        else:
+            screen.fill((20, 20, 25))
+            fit_tile = compute_fit_tile_size(screen, level)
+            draw_map(screen, level, tile_size=fit_tile)
+            draw_direction(screen, level, player, tile_size=fit_tile)
+
+        draw_hud(screen, font, clock, renderer, input_handler, view_3d)
         pygame.display.flip()
 
     pygame.quit()
 
 
-def draw_direction(screen, level, player):
-    offset_x = (SCREEN_WIDTH - level["width"] * TILE_SIZE) // 2
-    offset_y = (SCREEN_HEIGHT - level["height"] * TILE_SIZE) // 2
-    start_x = offset_x + player.x * TILE_SIZE
-    start_y = offset_y + player.y * TILE_SIZE
+def draw_crosshair(screen):
+    cx = screen.get_width() // 2
+    cy = screen.get_height() // 2
+    color = (230, 235, 245)
+    pygame.draw.line(screen, color, (cx - 7, cy), (cx + 7, cy), 1)
+    pygame.draw.line(screen, color, (cx, cy - 7), (cx, cy + 7), 1)
+
+
+def draw_hud(screen, font, clock, renderer, input_handler, view_3d):
+    mode_label = "3D" if view_3d else "2D"
+    tex_label = "Textured" if renderer.textured else "Flat"
+    ctrl_label = input_handler.mode.upper()
+    info = (
+        f"FPS: {clock.get_fps():5.1f} | "
+        f"Render: {renderer.last_render_ms:4.1f}ms | "
+        f"View[V]: {mode_label} | Tex[T]: {tex_label} | "
+        f"Minimap[M] | Ctrl[C]: {ctrl_label}"
+    )
+    text_surf = font.render(info, True, (240, 240, 245))
+    pad_x, pad_y = 10, 6
+    box_w = text_surf.get_width() + pad_x * 2
+    box_h = text_surf.get_height() + pad_y * 2
+    box_x = screen.get_width() - box_w - 12
+    box_y = screen.get_height() - box_h - 12
+
+    bg = pygame.Surface((box_w, box_h), pygame.SRCALPHA)
+    bg.fill((12, 14, 20, 185))
+    screen.blit(bg, (box_x, box_y))
+    screen.blit(text_surf, (box_x + pad_x, box_y + pad_y))
+
+
+def draw_direction(screen, level, player, tile_size=TILE_SIZE):
+    screen_w, screen_h = screen.get_size()
+    offset_x = (screen_w - level["width"] * tile_size) // 2
+    offset_y = (screen_h - level["height"] * tile_size) // 2
+    start_x = offset_x + player.x * tile_size
+    start_y = offset_y + player.y * tile_size
     dir_x, dir_y = player.direction()
-    end = (start_x + dir_x * 25, start_y + dir_y * 25)
+    end = (start_x + dir_x * max(12, tile_size * 0.4), start_y + dir_y * max(12, tile_size * 0.4))
     pygame.draw.line(screen, (255, 220, 80), (start_x, start_y), end, 3)
 
 
 if __name__ == "__main__":
-    run_game()
+    target_level = sys.argv[1] if len(sys.argv) > 1 else "levels/example.json"
+    run_game(target_level)

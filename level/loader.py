@@ -2,6 +2,14 @@ import json
 from pathlib import Path
 
 
+DIRECTION_ANGLES = {
+    "right": 0,
+    "down": 90,
+    "left": 180,
+    "up": 270,
+}
+
+
 def load_level(file_path):
     file_path = Path(file_path)
 
@@ -13,9 +21,87 @@ def load_level(file_path):
     with file_path.open("r", encoding="utf-8") as file:
         level = json.load(file)
 
+    if "rows" in level and "columns" in level and "walls" in level:
+        level = convert_editor_level(level, name=file_path.stem)
+
     validate_level(level)
 
     return level
+
+
+def convert_editor_level(data, name="Editor Level"):
+    """Convert a Level Editor JSON dict into the engine's level format."""
+    height = data["rows"]
+    width = data["columns"]
+    game_map = [[0 for _ in range(width)] for _ in range(height)]
+    raw_wall_types = data.get("wall_types", {})
+
+    for row, col in data["walls"]:
+        if 0 <= row < height and 0 <= col < width:
+            wall_id = raw_wall_types.get(f"{row},{col}", 1)
+            game_map[row][col] = int(wall_id)
+
+    player_data = data.get("player") or {}
+    pos = player_data.get("position")
+    if pos is None:
+        raise ValueError("Player position is missing.")
+
+    row, col = pos
+    direction = player_data.get("direction", "right")
+    angle = DIRECTION_ANGLES.get(direction, 0)
+
+    return {
+        "name": name,
+        "width": width,
+        "height": height,
+        "player": {
+            "x": col + 0.5,
+            "y": row + 0.5,
+            "angle": angle,
+        },
+        "map": game_map,
+        "textures": dict(data.get("textures") or {"1": "brick.png"}),
+    }
+
+
+def angle_to_direction(angle_deg):
+    """Map an angle in degrees to the closest editor cardinal direction."""
+    normalized = angle_deg % 360
+    best_dir = "right"
+    best_diff = 360.0
+    for direction, target in DIRECTION_ANGLES.items():
+        diff = abs((normalized - target + 180) % 360 - 180)
+        if diff < best_diff:
+            best_diff = diff
+            best_dir = direction
+    return best_dir
+
+
+def to_editor_level(level):
+    """Convert an engine-format level dict into editor grid fields."""
+    validate_level(level)
+    height = level["height"]
+    width = level["width"]
+    walls = set()
+    wall_types = {}
+    for row_idx, row in enumerate(level["map"]):
+        for col_idx, cell in enumerate(row):
+            if cell != 0:
+                walls.add((row_idx, col_idx))
+                wall_types[(row_idx, col_idx)] = cell
+
+    player = level["player"]
+    player_position = (int(player["y"]), int(player["x"]))
+    player_direction = angle_to_direction(player.get("angle", 0))
+    return {
+        "rows": height,
+        "columns": width,
+        "walls": walls,
+        "wall_types": wall_types,
+        "textures": dict(level.get("textures", {})),
+        "player_position": player_position,
+        "player_direction": player_direction,
+    }
 
 
 def validate_level(level):
@@ -43,7 +129,7 @@ def validate_level(level):
             raise ValueError("Map width does not match its definition.")
 
         for cell in row:
-            if cell not in (0, 1):
+            if not isinstance(cell, int) or isinstance(cell, bool) or cell < 0:
                 raise ValueError(f"Invalid map cell: {cell}")
 
     player = level["player"]
