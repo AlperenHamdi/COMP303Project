@@ -1,5 +1,6 @@
 import math
 
+from engine.constants import DOOR_TILE_ID
 from engine.player import Player
 
 def is_wall(game_map, x, y):
@@ -47,3 +48,19 @@ def move_player(player, game_map, forward, strafe, dt):
 
     if can_stand(game_map, player.x, player.y + dy, player.radius):
         player.y += dy
+
+
+def find_touched_tile(game_map, x, y, radius, target_tile=DOOR_TILE_ID, margin=0.08):
+    """Return `(row, col)` if the player's reach touches `target_tile`, else `None`."""
+    height = len(game_map)
+    width = len(game_map[0]) if height else 0
+    reach = radius + margin
+
+    for offset_y in (-reach, 0.0, reach):
+        for offset_x in (-reach, 0.0, reach):
+            cell_x = math.floor(x + offset_x)
+            cell_y = math.floor(y + offset_y)
+            if 0 <= cell_y < height and 0 <= cell_x < width:
+                if game_map[cell_y][cell_x] == target_tile:
+                    return (cell_y, cell_x)
+    return None

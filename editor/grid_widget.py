@@ -4,6 +4,8 @@ from PySide6.QtWidgets import QWidget
 from PySide6.QtGui import QPainter, QPixmap, QPolygon, QColor, QPen
 from PySide6.QtCore import Qt, QPoint, Signal
 
+from engine.constants import DOOR_TILE_ID
+
 
 class GridWidget(QWidget):
     level_changed = Signal()
@@ -110,30 +112,55 @@ class GridWidget(QWidget):
                 x = column * self.cell_size
                 y = row * self.cell_size
 
-                # Wall
+                # Wall or Door
                 if (row, column) in self.walls:
                     wall_id = self.get_wall_type((row, column))
-                    pixmap = self.texture_pixmaps.get(wall_id)
-                    if pixmap is not None:
-                        painter.drawPixmap(x + 2, y + 2, pixmap)
-                    else:
-                        fallback_color = (
-                            QColor("#8066A8") if wall_id == 1 else QColor("#64748B")
-                        )
+                    if wall_id == DOOR_TILE_ID:
                         painter.fillRect(
                             x + 2,
                             y + 2,
                             self.cell_size - 4,
                             self.cell_size - 4,
-                            fallback_color,
+                            QColor("#D9A13B"),
                         )
-                        painter.setPen(QPen(QColor("#9B84BE"), 1))
-                        painter.drawLine(
-                            x + 3,
-                            y + 3,
-                            x + self.cell_size - 4,
-                            y + 3,
+                        painter.fillRect(
+                            x + 6,
+                            y + 6,
+                            self.cell_size - 12,
+                            self.cell_size - 10,
+                            QColor("#5B341E"),
                         )
+                        painter.setBrush(QColor("#F7D060"))
+                        painter.setPen(Qt.NoPen)
+                        painter.drawEllipse(
+                            x + self.cell_size - 14,
+                            y + self.cell_size // 2 - 2,
+                            5,
+                            5,
+                        )
+                        painter.setBrush(Qt.NoBrush)
+                    else:
+                        pixmap = self.texture_pixmaps.get(wall_id)
+                        if pixmap is not None:
+                            painter.drawPixmap(x + 2, y + 2, pixmap)
+                        else:
+                            fallback_color = (
+                                QColor("#8066A8") if wall_id == 1 else QColor("#64748B")
+                            )
+                            painter.fillRect(
+                                x + 2,
+                                y + 2,
+                                self.cell_size - 4,
+                                self.cell_size - 4,
+                                fallback_color,
+                            )
+                            painter.setPen(QPen(QColor("#9B84BE"), 1))
+                            painter.drawLine(
+                                x + 3,
+                                y + 3,
+                                x + self.cell_size - 4,
+                                y + 3,
+                            )
 
                     painter.setPen(grid_pen)
 
@@ -218,6 +245,9 @@ class GridWidget(QWidget):
 
         return row, column
 
+    def _active_paint_wall_type(self):
+        return DOOR_TILE_ID if self.current_tool == "door" else self.current_wall_type
+
     def paint_wall(self, cell):
 
         if cell is None:
@@ -228,7 +258,7 @@ class GridWidget(QWidget):
 
         if self.drawing_mode == "add":
             self.walls.add(cell)
-            self.wall_types[cell] = self.current_wall_type
+            self.wall_types[cell] = self._active_paint_wall_type()
 
         elif self.drawing_mode == "remove":
             self.walls.discard(cell)
@@ -244,7 +274,7 @@ class GridWidget(QWidget):
         if cell is None:
             return
 
-        if self.current_tool == "wall":
+        if self.current_tool in ("wall", "door"):
 
             if event.button() == Qt.LeftButton:
 
@@ -253,7 +283,8 @@ class GridWidget(QWidget):
 
                 self.is_drawing = True
 
-                if cell in self.walls and self.get_wall_type(cell) == self.current_wall_type:
+                target_type = self._active_paint_wall_type()
+                if cell in self.walls and self.get_wall_type(cell) == target_type:
                     self.drawing_mode = "remove"
                 else:
                     self.drawing_mode = "add"
@@ -275,7 +306,7 @@ class GridWidget(QWidget):
 
     def mouseMoveEvent(self, event):
 
-        if self.current_tool == "wall" and self.is_drawing:
+        if self.current_tool in ("wall", "door") and self.is_drawing:
 
             cell = self.get_cell_from_position(event.position())
 

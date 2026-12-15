@@ -2,10 +2,11 @@ import math
 import sys
 import pygame
 
-from level.loader import load_level
+from level.loader import load_level, resolve_door_target
+from engine.constants import DOOR_TILE_ID
 from engine.map_renderer import compute_fit_tile_size, draw_map, draw_minimap
 from engine.player import Player
-from engine.movement import move_player
+from engine.movement import find_touched_tile, move_player
 from engine.input_handler import CLASSIC_MODE, FPS_MODE, InputHandler
 from engine.raycaster import Raycaster
 from engine.textures import TextureManager
@@ -18,14 +19,34 @@ FPS = 60
 TILE_SIZE = 70
 
 
+def try_door_transition(level, player, current_level_path, texture_manager):
+    """Load the target level when the player touches a configured door tile."""
+    target_ref = level.get("door_target")
+    if not target_ref:
+        return None
+    if find_touched_tile(level["map"], player.x, player.y, player.radius, DOOR_TILE_ID) is None:
+        return None
+
+    target_path = resolve_door_target(target_ref, current_level_path=current_level_path)
+    if target_path is None:
+        return None
+
+    new_level = load_level(target_path)
+    spawn = new_level["player"]
+    new_player = Player(spawn["x"], spawn["y"], math.radians(spawn.get("angle", 0)))
+    texture_manager.load_from_level(new_level)
+    return new_level, new_player, str(target_path)
+
+
 def run_game(level_path="levels/example.json"):
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-    pygame.display.set_caption("COMP303 Project - 3D Raycaster")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("consolas", 14) or pygame.font.Font(None, 18)
 
-    level = load_level(level_path)
+    current_level_path = level_path
+    level = load_level(current_level_path)
+    pygame.display.set_caption(f"COMP303 Project - {level['name']}")
 
     spawn = level["player"]
     player = Player(spawn["x"], spawn["y"], math.radians(spawn.get("angle", 0)))
@@ -66,6 +87,11 @@ def run_game(level_path="levels/example.json"):
         forward, strafe, turn = input_handler.get_intent(player, dt)
         player.rotate(turn)
         move_player(player, level["map"], forward, strafe, dt)
+
+        transition = try_door_transition(level, player, current_level_path, texture_manager)
+        if transition is not None:
+            level, player, current_level_path = transition
+            pygame.display.set_caption(f"COMP303 Project - {level['name']}")
 
         level["player"]["x"] = player.x
         level["player"]["y"] = player.y

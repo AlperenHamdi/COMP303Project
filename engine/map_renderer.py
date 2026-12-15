@@ -1,7 +1,10 @@
 import pygame
 
+from engine.constants import DOOR_TILE_ID
+
 
 WALL_COLOR = (110, 110, 120)
+DOOR_COLOR = (235, 175, 55)
 FLOOR_COLOR = (35, 35, 40)
 GRID_COLOR = (70, 70, 75)
 PLAYER_COLOR = (255, 80, 80)
@@ -9,6 +12,7 @@ PLAYER_COLOR = (255, 80, 80)
 MINIMAP_WALL_COLORS = {
     1: (165, 96, 82),
     2: (135, 142, 156),
+    DOOR_TILE_ID: DOOR_COLOR,
 }
 
 
@@ -42,7 +46,12 @@ def draw_map(surface, level, tile_size=None):
     for y, row in enumerate(game_map):
         for x, cell in enumerate(row):
 
-            color = WALL_COLOR if cell != 0 else FLOOR_COLOR
+            if cell == DOOR_TILE_ID:
+                color = DOOR_COLOR
+            elif cell != 0:
+                color = WALL_COLOR
+            else:
+                color = FLOOR_COLOR
 
             rect = pygame.Rect(
                 offset_x + x * tile_size,

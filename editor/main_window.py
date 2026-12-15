@@ -39,7 +39,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("COMP303 Raycast Game Engine")
-        self.resize(1340, 780)
+        self.resize(1340, 820)
         self.current_level_path = None
         self._active_game_process = None
 
@@ -52,7 +52,7 @@ class MainWindow(QMainWindow):
         # Live 3D Preview
         # -------------------------
 
-        self.preview3d = Preview3DWidget(width=320, height=200)
+        self.preview3d = Preview3DWidget(width=320, height=190)
 
         preview_box = QGroupBox("Live 3D View")
         preview_layout = QVBoxLayout()
@@ -65,6 +65,7 @@ class MainWindow(QMainWindow):
         # -------------------------
 
         self.map_selector = QComboBox()
+        self.door_target_selector = QComboBox()
         self.refresh_map_list()
         self.map_selector.currentIndexChanged.connect(self._on_map_selected)
 
@@ -85,14 +86,17 @@ class MainWindow(QMainWindow):
         # -------------------------
 
         self.wall_button = QPushButton("Wall")
+        self.door_button = QPushButton("Door")
         self.player_button = QPushButton("Player")
 
         self.wall_button.setCheckable(True)
+        self.door_button.setCheckable(True)
         self.player_button.setCheckable(True)
 
         self.wall_button.setChecked(True)
 
         self.wall_button.clicked.connect(self.select_wall_tool)
+        self.door_button.clicked.connect(self.select_door_tool)
         self.player_button.clicked.connect(self.select_player_tool)
 
         # -------------------------
@@ -145,8 +149,9 @@ class MainWindow(QMainWindow):
 
         tools_box = QGroupBox("Tools")
         tools_buttons_layout = QHBoxLayout()
-        tools_buttons_layout.setSpacing(8)
+        tools_buttons_layout.setSpacing(6)
         tools_buttons_layout.addWidget(self.wall_button)
+        tools_buttons_layout.addWidget(self.door_button)
         tools_buttons_layout.addWidget(self.player_button)
 
         texture_row = QHBoxLayout()
@@ -155,10 +160,16 @@ class MainWindow(QMainWindow):
         texture_row.addWidget(self.texture_selector, 1)
         texture_row.addWidget(self.import_texture_button)
 
+        door_row = QHBoxLayout()
+        door_row.setSpacing(6)
+        door_row.addWidget(QLabel("Door Map:"))
+        door_row.addWidget(self.door_target_selector, 1)
+
         tools_layout = QVBoxLayout()
         tools_layout.setSpacing(8)
         tools_layout.addLayout(tools_buttons_layout)
         tools_layout.addLayout(texture_row)
+        tools_layout.addLayout(door_row)
         tools_box.setLayout(tools_layout)
 
         # -------------------------
@@ -342,16 +353,48 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def refresh_map_list(self):
-        """Populate the map selector dropdown from the `levels/` folder."""
+        """Populate map and door-target dropdowns from the `levels/` folder."""
+        current_door = self.door_target_selector.currentData()
+
         self.map_selector.blockSignals(True)
+        self.door_target_selector.blockSignals(True)
         self.map_selector.clear()
+        self.door_target_selector.clear()
         self.map_selector.addItem("-- Select a Map --", None)
+        self.door_target_selector.addItem("-- None --", None)
 
         if LEVELS_DIR.is_dir():
             for path in sorted(LEVELS_DIR.glob("*.json")):
                 self.map_selector.addItem(path.name, str(path))
+                self.door_target_selector.addItem(path.name, f"levels/{path.name}")
+
+        if current_door:
+            idx = self.door_target_selector.findData(current_door)
+            if idx >= 0:
+                self.door_target_selector.setCurrentIndex(idx)
 
         self.map_selector.blockSignals(False)
+        self.door_target_selector.blockSignals(False)
+
+    def _sync_door_target_selector(self, door_target):
+        self.door_target_selector.blockSignals(True)
+        if not door_target:
+            self.door_target_selector.setCurrentIndex(0)
+        else:
+            idx = self.door_target_selector.findData(door_target)
+            if idx < 0:
+                # Also match by filename if stored differently
+                target_name = Path(door_target).name
+                for i in range(1, self.door_target_selector.count()):
+                    data = self.door_target_selector.itemData(i)
+                    if data and Path(data).name == target_name:
+                        idx = i
+                        break
+            if idx < 0:
+                self.door_target_selector.addItem(Path(door_target).name, door_target)
+                idx = self.door_target_selector.count() - 1
+            self.door_target_selector.setCurrentIndex(idx)
+        self.door_target_selector.blockSignals(False)
 
     def _sync_map_selector(self, file_path):
         target = str(Path(file_path).resolve())
@@ -458,6 +501,7 @@ class MainWindow(QMainWindow):
                 for row, col in sorted(self.grid.walls)
             },
             "textures": dict(self.available_textures),
+            "door_target": self.door_target_selector.currentData(),
             "player": {
                 "position": list(self.grid.player_position),
                 "direction": self.grid.player_direction,
@@ -501,11 +545,19 @@ class MainWindow(QMainWindow):
 
     def select_wall_tool(self):
         self.wall_button.setChecked(True)
+        self.door_button.setChecked(False)
         self.player_button.setChecked(False)
         self.grid.set_tool("wall")
 
+    def select_door_tool(self):
+        self.wall_button.setChecked(False)
+        self.door_button.setChecked(True)
+        self.player_button.setChecked(False)
+        self.grid.set_tool("door")
+
     def select_player_tool(self):
         self.wall_button.setChecked(False)
+        self.door_button.setChecked(False)
         self.player_button.setChecked(True)
         self.grid.set_tool("player")
 
@@ -524,6 +576,7 @@ class MainWindow(QMainWindow):
         self.map_selector.blockSignals(True)
         self.map_selector.setCurrentIndex(0)
         self.map_selector.blockSignals(False)
+        self._sync_door_target_selector(None)
 
         self.grid.update()
         self.grid.setFocus()
@@ -555,6 +608,7 @@ class MainWindow(QMainWindow):
                 for row, column in sorted(self.grid.walls)
             },
             "textures": dict(self.available_textures),
+            "door_target": self.door_target_selector.currentData(),
             "player": {
                 "position": list(self.grid.player_position)
                 if self.grid.player_position is not None
@@ -607,6 +661,7 @@ class MainWindow(QMainWindow):
                 else:
                     self.grid.player_position = None
                 self.grid.player_direction = player_data["direction"]
+                self._sync_door_target_selector(level_data.get("door_target"))
             elif "width" in level_data and "height" in level_data and "map" in level_data:
                 converted = to_editor_level(level_data)
                 self.grid.rows = converted["rows"]
@@ -622,6 +677,7 @@ class MainWindow(QMainWindow):
                     self.refresh_texture_list()
                 self.grid.player_position = converted["player_position"]
                 self.grid.player_direction = converted["player_direction"]
+                self._sync_door_target_selector(converted.get("door_target"))
             else:
                 raise KeyError("Unrecognized level schema")
 

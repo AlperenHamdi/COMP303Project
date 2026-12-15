@@ -61,6 +61,7 @@ def convert_editor_level(data, name="Editor Level"):
         },
         "map": game_map,
         "textures": dict(data.get("textures") or {"1": "brick.png"}),
+        "door_target": data.get("door_target"),
     }
 
 
@@ -99,9 +100,28 @@ def to_editor_level(level):
         "walls": walls,
         "wall_types": wall_types,
         "textures": dict(level.get("textures", {})),
+        "door_target": level.get("door_target"),
         "player_position": player_position,
         "player_direction": player_direction,
     }
+
+
+def resolve_door_target(door_target, current_level_path=None, levels_dir="levels"):
+    """Resolve a configured `door_target` string to an existing level Path, or None."""
+    if not door_target:
+        return None
+
+    target_path = Path(door_target)
+    candidates = [target_path]
+    if current_level_path is not None:
+        candidates.append(Path(current_level_path).resolve().parent / target_path)
+    candidates.append(Path(levels_dir) / target_path)
+    candidates.append(Path(levels_dir) / target_path.name)
+
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def validate_level(level):

@@ -3,6 +3,8 @@ from pathlib import Path
 import shutil
 import pygame
 
+from engine.constants import DOOR_TILE_ID
+
 
 DEFAULT_TEXTURE_SIZE = 64
 SHADE_LEVELS = 48
@@ -37,7 +39,8 @@ def discover_textures(resources_dir="resources"):
 
     registered_files = set(registry.values())
     extra_pngs = sorted(
-        p.name for p in res_path.glob("*.png") if p.name not in registered_files
+        p.name for p in res_path.glob("*.png")
+        if p.name not in registered_files and p.name != "door.png"
     )
 
     if not registry and extra_pngs:
@@ -149,6 +152,7 @@ class TextureManager:
         self.tex_size = tex_size
         self.textures = {}
         self.default_texture = self._create_fallback_texture()
+        self.door_texture = self._create_door_texture()
 
     def _create_fallback_texture(self):
         default_png = self.resources_dir / "brick.png"
@@ -156,6 +160,19 @@ class TextureManager:
             return WallTexture(self._load_png(default_png))
         surface = pygame.Surface((self.tex_size, self.tex_size))
         surface.fill((135, 135, 145))
+        return WallTexture(surface)
+
+    def _create_door_texture(self):
+        door_png = self.resources_dir / "door.png"
+        if door_png.is_file():
+            return WallTexture(self._load_png(door_png))
+        s = self.tex_size
+        surface = pygame.Surface((s, s))
+        surface.fill((185, 140, 52))
+        pygame.draw.rect(surface, (82, 48, 28), (5, 5, s - 10, s - 5))
+        pygame.draw.rect(surface, (62, 34, 18), (11, 11, s - 22, s // 2 - 14), 2)
+        pygame.draw.rect(surface, (62, 34, 18), (11, s // 2 + 2, s - 22, s // 2 - 12), 2)
+        pygame.draw.circle(surface, (235, 195, 75), (s - 14, s // 2 + 4), max(3, s // 16))
         return WallTexture(surface)
 
     def _load_png(self, path):
@@ -180,6 +197,8 @@ class TextureManager:
 
         if 1 not in self.textures:
             self.textures[1] = self.default_texture
+        if DOOR_TILE_ID not in self.textures:
+            self.textures[DOOR_TILE_ID] = self.door_texture
 
     def _resolve_path(self, filename):
         for candidate in (Path(filename), self.resources_dir / filename):
