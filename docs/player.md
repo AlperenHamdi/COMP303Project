@@ -22,6 +22,7 @@
 | Klasik | Yukarı / Aşağı ok | Sol / Sağ ok |
 
 ESC mouse'u serbest bırakır, pencereye tıklamak tekrar kilitler.
+C tuşu oyun sırasında FPS ve klasik mod arasında geçiş yapar.
 
 ## Tasarım kararları
 - **Hız delta time ile çarpılır**, böylece oyun her FPS'te aynı hızda ilerler.
