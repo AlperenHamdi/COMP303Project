@@ -138,7 +138,8 @@ def run_game(level_path="levels/example.json"):
         forward, strafe, turn = input_handler.get_intent(player, dt)
 
         player.rotate(turn)
-        move_player(player, level["map"], forward, strafe, dt)
+        speed = input_handler.get_speed_multiplier()
+        move_player(player, level["map"], forward, strafe, dt, speed)
 
         transition = try_door_transition(
             level, player, current_level_path, texture_manager

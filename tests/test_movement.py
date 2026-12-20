@@ -77,3 +77,8 @@ def test_cannot_pass_thin_wall_on_lag_spike():
     p = Player(2.5, 1.5)
     move_player(p, THIN_WALL_MAP, 1, 0, 1.0)
     assert p.x < 3
+
+
+def test_sprint_is_faster():
+    dx, dy = compute_move(Player(2.5, 2.5), 1, 0, 1.0, 1.7)
+    assert math.hypot(dx, dy) == pytest.approx(3.0 * 1.7)
