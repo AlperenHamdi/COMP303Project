@@ -38,6 +38,7 @@ class InputHandler:
             if self.mouse_locked:
                 mouse_dx, _ = pygame.mouse.get_rel()
                 turn = mouse_dx * self.mouse_sensitivity
+            turn += (keys[pygame.K_e] - keys[pygame.K_q]) * player.rotation_speed * dt  # YENI
         else:
             forward = keys[pygame.K_UP] - keys[pygame.K_DOWN]
             strafe = 0
