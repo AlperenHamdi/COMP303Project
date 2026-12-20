@@ -23,6 +23,7 @@
 
 ESC mouse'u serbest bırakır, pencereye tıklamak tekrar kilitler.
 C tuşu oyun sırasında FPS ve klasik mod arasında geçiş yapar.
+Shift basılıyken oyuncu 1.7 kat hızlı koşar. FPS modunda Q/E ile klavyeden de dönülebilir.
 
 ## Tasarım kararları
 - **Hız delta time ile çarpılır**, böylece oyun her FPS'te aynı hızda ilerler.
@@ -30,6 +31,7 @@ C tuşu oyun sırasında FPS ve klasik mod arasında geçiş yapar.
 - **x ve y çarpışması ayrı kontrol edilir**, oyuncu duvara takılmak yerine duvar boyunca kayar.
 - **Girdi ile hareket ayrıdır**: movement.py hangi tuşa basıldığını bilmez. Bu yüzden yeni bir kontrol modu eklemek kolaydır ve testler pencere açmadan çalışır.
 - **Oyun döngüsü game.py'dedir**, main.py editöre bırakılmıştır. Editör, Play için `run_game()` fonksiyonunu çağırabilir.
+- **Hareket adımı sınırlıdır (MAX_DT = 0.1 s)**: oyun takılsa bile oyuncu tek karede çok ilerleyip ince bir duvarın arkasına geçemez.
 
 ## Kullanım
     player = Player(2.5, 2.5)
