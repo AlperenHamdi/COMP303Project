@@ -159,8 +159,10 @@ def validate_level(level):
                 "Door target must be a string or None."
             )
 
-def validate_editor_level(data):
+def validate_editor_level(data, allow_draft=False):
 
+    if not isinstance(data, dict):
+        raise ValueError("Invalid editor data")
     
     for field in ["rows", "columns", "walls", "player"]:
         if field not in data:
@@ -171,31 +173,43 @@ def validate_editor_level(data):
     walls = data["walls"]
     player = data["player"]
 
-   
     if type(rows) != int or type(columns) != int:
         raise ValueError("Invalid grid size")
 
     if rows <= 0 or columns <= 0:
         raise ValueError("Invalid grid size")
 
-   
     for row, col in walls:
+
+        if type(row) != int or type(col) != int:
+            raise ValueError("Invalid wall coordinates")
+
         if not (0 <= row < rows and 0 <= col < columns):
             raise ValueError("Wall is outside the map")
-
-  
-    player_row, player_col = player["position"]
-
-    if not (0 <= player_row < rows and 0 <= player_col < columns):
-        raise ValueError("Player is outside the map")
-
-    
-    for row, col in walls:
-        if player_row == row and player_col == col:
-            raise ValueError("Player cannot start inside a wall")
-
-   
+        
     direction = player.get("direction", "right")
 
     if direction not in ["up", "down", "left", "right"]:
         raise ValueError("Invalid player direction")
+    
+    position = player["position"]
+
+    if position is None:
+
+        if allow_draft:
+            return
+
+        raise ValueError("Player position is missing")
+
+    player_row, player_col = position
+
+    if type(player_row) != int or type(player_col) != int:
+        raise ValueError("Invalid player coordinates")
+
+    if not (0 <= player_row < rows and 0 <= player_col < columns):
+        raise ValueError("Player is outside the map")
+
+    for row, col in walls:
+
+        if player_row == row and player_col == col:
+            raise ValueError("Player cannot start inside a wall")

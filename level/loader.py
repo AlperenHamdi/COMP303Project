@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from level.validator import validate_level
+from level.validator import validate_level, validate_editor_level
 
 
 DIRECTION_ANGLES = {
@@ -32,7 +32,7 @@ def load_level(file_path):
 
 
 def convert_editor_level(data, name="Editor Level"):
-    """Convert a Level Editor JSON dict into the engine's level format."""
+    validate_editor_level(data)
     height = data["rows"]
     width = data["columns"]
     game_map = [[0 for _ in range(width)] for _ in range(height)]
@@ -126,3 +126,25 @@ def resolve_door_target(door_target, current_level_path=None, levels_dir="levels
     return None
 
 
+def load_level_for_editor(file_path):
+
+    file_path = Path(file_path)
+
+    with file_path.open("r", encoding="utf-8") as file:
+        level = json.load(file)
+
+    if not isinstance(level, dict):
+        raise ValueError("Invalid level data")
+
+    if "rows" in level and "columns" in level:
+
+        validate_editor_level(level, allow_draft=True)
+
+        if level["player"]["position"] is not None:
+            converted_level = convert_editor_level(level)
+            validate_level(converted_level)
+
+    else:
+        validate_level(level)
+
+    return level
