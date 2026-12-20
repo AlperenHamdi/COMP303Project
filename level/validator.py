@@ -158,3 +158,44 @@ def validate_level(level):
             raise ValueError(
                 "Door target must be a string or None."
             )
+
+def validate_editor_level(data):
+
+    
+    for field in ["rows", "columns", "walls", "player"]:
+        if field not in data:
+            raise ValueError(f"Missing field: {field}")
+
+    rows = data["rows"]
+    columns = data["columns"]
+    walls = data["walls"]
+    player = data["player"]
+
+   
+    if type(rows) != int or type(columns) != int:
+        raise ValueError("Invalid grid size")
+
+    if rows <= 0 or columns <= 0:
+        raise ValueError("Invalid grid size")
+
+   
+    for row, col in walls:
+        if not (0 <= row < rows and 0 <= col < columns):
+            raise ValueError("Wall is outside the map")
+
+  
+    player_row, player_col = player["position"]
+
+    if not (0 <= player_row < rows and 0 <= player_col < columns):
+        raise ValueError("Player is outside the map")
+
+    
+    for row, col in walls:
+        if player_row == row and player_col == col:
+            raise ValueError("Player cannot start inside a wall")
+
+   
+    direction = player.get("direction", "right")
+
+    if direction not in ["up", "down", "left", "right"]:
+        raise ValueError("Invalid player direction")
