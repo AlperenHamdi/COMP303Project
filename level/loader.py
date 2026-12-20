@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+from level.validator import validate_level, validate_editor_level
+
 
 DIRECTION_ANGLES = {
     "right": 0,
@@ -30,7 +32,7 @@ def load_level(file_path):
 
 
 def convert_editor_level(data, name="Editor Level"):
-    """Convert a Level Editor JSON dict into the engine's level format."""
+    validate_editor_level(data)
     height = data["rows"]
     width = data["columns"]
     game_map = [[0 for _ in range(width)] for _ in range(height)]
@@ -124,44 +126,25 @@ def resolve_door_target(door_target, current_level_path=None, levels_dir="levels
     return None
 
 
-def validate_level(level):
-    required_fields = [
-        "name",
-        "width",
-        "height",
-        "player",
-        "map"
-    ]
+def load_level_for_editor(file_path):
 
-    for field in required_fields:
-        if field not in level:
-            raise ValueError(f"Missing level field: {field}")
+    file_path = Path(file_path)
 
-    width = level["width"]
-    height = level["height"]
-    game_map = level["map"]
+    with file_path.open("r", encoding="utf-8") as file:
+        level = json.load(file)
 
-    if len(game_map) != height:
-        raise ValueError("Map height does not match its definition.")
+    if not isinstance(level, dict):
+        raise ValueError("Invalid level data")
 
-    for row in game_map:
-        if len(row) != width:
-            raise ValueError("Map width does not match its definition.")
+    if "rows" in level and "columns" in level:
 
-        for cell in row:
-            if not isinstance(cell, int) or isinstance(cell, bool) or cell < 0:
-                raise ValueError(f"Invalid map cell: {cell}")
+        validate_editor_level(level, allow_draft=True)
 
-    player = level["player"]
+        if level["player"]["position"] is not None:
+            converted_level = convert_editor_level(level)
+            validate_level(converted_level)
 
-    if "x" not in player or "y" not in player:
-        raise ValueError("Player position is missing.")
+    else:
+        validate_level(level)
 
-    player_x = int(player["x"])
-    player_y = int(player["y"])
-
-    if not (0 <= player_x < width and 0 <= player_y < height):
-        raise ValueError("Player position is outside the map.")
-
-    if game_map[player_y][player_x] != 0:
-        raise ValueError("Player cannot start inside a wall.")
+    return level

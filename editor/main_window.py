@@ -3,6 +3,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from level.loader import convert_editor_level, to_editor_level
+from level.loader import load_level_for_editor
+from level.saver import save_level as save_level_to_file
 
 from PySide6.QtWidgets import (
     QComboBox,
@@ -52,7 +55,7 @@ class MainWindow(QMainWindow):
         # Live 3D Preview
         # -------------------------
 
-        self.preview3d = Preview3DWidget(width=320, height=190)
+        self.preview3d = Preview3DWidget(width=320, height=200)
 
         preview_box = QGroupBox("Live 3D View")
         preview_layout = QVBoxLayout()
@@ -617,8 +620,18 @@ class MainWindow(QMainWindow):
             }
         }
 
-        with open(file_path, "w", encoding="utf-8") as file:
-            json.dump(level_data, file, indent=4)
+        try:
+          save_level_to_file(level_data, file_path, allow_draft=True)
+
+        except (ValueError, OSError, TypeError, KeyError) as error:
+
+          QMessageBox.warning(
+        self,
+        "Save Level",
+        str(error)
+    )
+
+        return
 
         self.current_level_path = file_path
         self.refresh_map_list()
@@ -631,63 +644,101 @@ class MainWindow(QMainWindow):
 
     def load_level_from_path(self, file_path, show_dialog=True):
         """Load either an editor-format or engine-format JSON level into the UI."""
+
         try:
-            with open(file_path, "r", encoding="utf-8") as file:
-                level_data = json.load(file)
+            level_data = load_level_for_editor(file_path)
 
             if "rows" in level_data and "columns" in level_data:
                 self.grid.rows = level_data["rows"]
                 self.grid.columns = level_data["columns"]
+
                 self.grid.walls = {
                     tuple(wall)
                     for wall in level_data["walls"]
                 }
+
                 raw_wall_types = level_data.get("wall_types", {})
+
                 self.grid.wall_types = {
-                    cell: int(raw_wall_types.get(f"{cell[0]},{cell[1]}", 1))
+                    cell: int(raw_wall_types.get(
+                        f"{cell[0]},{cell[1]}", 1))
                     for cell in self.grid.walls
                 }
+
                 level_textures = level_data.get("textures")
+
                 if level_textures:
                     self.available_textures = {
                         **discover_textures(RESOURCES_DIR),
                         **{str(k): v for k, v in level_textures.items()},
                     }
-                    self.grid.set_texture_map(self.available_textures, resources_dir=RESOURCES_DIR)
+
+                    self.grid.set_texture_map(
+                        self.available_textures,
+                        resources_dir=RESOURCES_DIR
+                    )
+
                     self.refresh_texture_list()
+
                 player_data = level_data["player"]
+
                 if player_data["position"] is not None:
-                    self.grid.player_position = tuple(player_data["position"])
+                    self.grid.player_position = tuple(
+                        player_data["position"]
+                    )
                 else:
                     self.grid.player_position = None
-                self.grid.player_direction = player_data["direction"]
-                self._sync_door_target_selector(level_data.get("door_target"))
+
+                self.grid.player_direction = player_data.get(
+                    "direction", "right"
+                )
+
+                self._sync_door_target_selector(
+                    level_data.get("door_target")
+                )
+
             elif "width" in level_data and "height" in level_data and "map" in level_data:
+
                 converted = to_editor_level(level_data)
+
                 self.grid.rows = converted["rows"]
                 self.grid.columns = converted["columns"]
                 self.grid.walls = converted["walls"]
                 self.grid.wall_types = converted["wall_types"]
+
                 if converted["textures"]:
                     self.available_textures = {
                         **discover_textures(RESOURCES_DIR),
                         **{str(k): v for k, v in converted["textures"].items()},
                     }
-                    self.grid.set_texture_map(self.available_textures, resources_dir=RESOURCES_DIR)
+
+                    self.grid.set_texture_map(
+                        self.available_textures,
+                        resources_dir=RESOURCES_DIR
+                    )
+
                     self.refresh_texture_list()
+
                 self.grid.player_position = converted["player_position"]
                 self.grid.player_direction = converted["player_direction"]
-                self._sync_door_target_selector(converted.get("door_target"))
+
+                self._sync_door_target_selector(
+                    converted.get("door_target")
+                )
+
             else:
                 raise KeyError("Unrecognized level schema")
 
             self.current_level_path = str(file_path)
+
             self._sync_map_selector(file_path)
             self._sync_size_spinboxes()
+
             self.grid.setFixedSize(
                 self.grid.columns * self.grid.cell_size,
                 self.grid.rows * self.grid.cell_size
             )
+
             self.grid.update()
             self.refresh_3d_preview()
 
@@ -697,26 +748,31 @@ class MainWindow(QMainWindow):
                     "Load Level",
                     "Level loaded successfully."
                 )
+
             return True
 
-        except (KeyError, ValueError, json.JSONDecodeError, OSError):
+        except (KeyError, ValueError, TypeError, OSError) as error:
+
+            print(f"Load error: {error}")
+
             if show_dialog:
                 QMessageBox.warning(
                     self,
                     "Load Level",
-                    "The selected file is not a valid level file."
+                    str(error)
                 )
-            return False
 
+            return False
+        
     def load_level(self):
-        file_path, _ = QFileDialog.getOpenFileName(
+         file_path, _ = QFileDialog.getOpenFileName(
             self,
             "Load Level",
             str(LEVELS_DIR) if LEVELS_DIR.is_dir() else "",
             "JSON Files (*.json)"
         )
 
-        if not file_path:
+         if not file_path:
             return
 
-        self.load_level_from_path(file_path, show_dialog=True)
+         self.load_level_from_path(file_path, show_dialog=True)
