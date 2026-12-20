@@ -3,7 +3,7 @@ import math
 import pytest
 
 from engine.player import Player
-from engine.movement import compute_move, is_wall, move_player
+from engine.movement import compute_move, find_touched_tile, is_wall, move_player
 
 
 TEST_MAP = [
@@ -82,3 +82,26 @@ def test_cannot_pass_thin_wall_on_lag_spike():
 def test_sprint_is_faster():
     dx, dy = compute_move(Player(2.5, 2.5), 1, 0, 1.0, 1.7)
     assert math.hypot(dx, dy) == pytest.approx(3.0 * 1.7)
+
+
+DOOR_MAP = [
+    [1, 1, 1, 1],
+    [1, 0, 99, 1],
+    [1, 1, 1, 1],
+]
+
+
+def test_detects_touched_door():
+    assert find_touched_tile(DOOR_MAP, 1.75, 1.5, 0.2) == (1, 2)
+
+
+def test_no_door_when_far_away():
+    assert find_touched_tile(DOOR_MAP, 1.3, 1.5, 0.2) is None
+
+
+def test_door_blocks_movement_but_is_touched():
+    p = Player(1.5, 1.5)
+    for _ in range(100):
+        move_player(p, DOOR_MAP, 1, 0, 0.01)
+    assert p.x < 2 - p.radius
+    assert find_touched_tile(DOOR_MAP, p.x, p.y, p.radius) == (1, 2)
