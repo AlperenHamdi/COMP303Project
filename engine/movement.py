@@ -3,6 +3,9 @@ import math
 from engine.constants import DOOR_TILE_ID
 from engine.player import Player
 
+MAX_DT = 0.1
+
+
 def is_wall(game_map, x, y):
     cell_x = math.floor(x)
     cell_y = math.floor(y)
@@ -19,11 +22,11 @@ def can_stand(game_map, x, y, radius):
         for offset_y in (-radius, radius):
             if is_wall(game_map, x + offset_x, y + offset_y):
                 return False
-    return True        
+    return True
 
 
 
-def compute_move(player, forward, strafe, dt):
+def compute_move(player, forward, strafe, dt, speed_multiplier=1.0):
     dir_x, dir_y = player.direction()
     right_x, right_y = player.right()
 
@@ -37,11 +40,12 @@ def compute_move(player, forward, strafe, dt):
     move_x /= length
     move_y /= length
 
-    distance = player.move_speed * dt
+    distance = player.move_speed * speed_multiplier * dt
     return move_x * distance, move_y * distance
 
-def move_player(player, game_map, forward, strafe, dt):
-    dx, dy = compute_move(player, forward, strafe, dt)
+def move_player(player, game_map, forward, strafe, dt, speed_multiplier=1.0):
+    dt = min(dt, MAX_DT)
+    dx, dy = compute_move(player, forward, strafe, dt, speed_multiplier)
 
     if can_stand(game_map, player.x + dx, player.y, player.radius):
         player.x += dx

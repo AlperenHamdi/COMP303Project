@@ -2,6 +2,7 @@ import pygame
 
 FPS_MODE = "fps"
 CLASSIC_MODE = "classic"
+SPRINT_MULTIPLIER = 1.7
 
 
 class InputHandler:
@@ -37,9 +38,16 @@ class InputHandler:
             if self.mouse_locked:
                 mouse_dx, _ = pygame.mouse.get_rel()
                 turn = mouse_dx * self.mouse_sensitivity
+            turn += (keys[pygame.K_e] - keys[pygame.K_q]) * player.rotation_speed * dt  # YENI
         else:
             forward = keys[pygame.K_UP] - keys[pygame.K_DOWN]
             strafe = 0
             turn = (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * player.rotation_speed * dt
 
         return forward, strafe, turn
+
+    def get_speed_multiplier(self):
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]:
+            return SPRINT_MULTIPLIER
+        return 1.0
