@@ -1,56 +1,66 @@
-from dataclasses import dataclass
 import math
 
 
 DEFAULT_FOV_DEG = 66.0
 
 
-@dataclass(frozen=True, slots=True)
 class RayHit:
-    """Result of casting a single ray against the 2D grid map."""
+    """Stores the result of one ray hitting a wall."""
 
-    column: int
-    distance: float
-    wall_type: int
-    side: int
-    wall_x: float
-    map_x: int
-    map_y: int
-    ray_dir_x: float
-    ray_dir_y: float
-    hit_x: float
-    hit_y: float
+    def __init__(
+        self,
+        column,
+        distance,
+        wall_type,
+        side,
+        wall_x,
+        map_x,
+        map_y,
+        ray_dir_x,
+        ray_dir_y,
+        hit_x,
+        hit_y,
+    ):
+        self.column = column
+        self.distance = distance
+        self.wall_type = wall_type
+        self.side = side
+        self.wall_x = wall_x
+        self.map_x = map_x
+        self.map_y = map_y
+        self.ray_dir_x = ray_dir_x
+        self.ray_dir_y = ray_dir_y
+        self.hit_x = hit_x
+        self.hit_y = hit_y
 
 
 class Raycaster:
-    """Grid-based DDA raycaster with camera-plane projection (no fisheye)."""
+    """2D grid raycaster using the DDA algorithm."""
 
     def __init__(self, fov_degrees=DEFAULT_FOV_DEG):
         self.set_fov(fov_degrees)
 
     def set_fov(self, fov_degrees):
-        """Set horizontal field of view in degrees."""
-        if not (10.0 <= fov_degrees <= 150.0):
+        if fov_degrees < 10.0 or fov_degrees > 150.0:
             raise ValueError("FOV must be between 10 and 150 degrees.")
         self.fov_degrees = float(fov_degrees)
         self.plane_scale = math.tan(math.radians(self.fov_degrees) / 2.0)
 
     def cast_ray(self, player, game_map, ray_dir_x, ray_dir_y, column=0):
-        """Cast one ray from the player's position using the DDA algorithm."""
-        if not game_map or not game_map[0]:
-            raise ValueError("Game map must be a non-empty 2D grid.")
-
+        """Cast a single ray from the player's position until it hits a wall."""
         map_height = len(game_map)
         map_width = len(game_map[0])
 
         pos_x = player.x
         pos_y = player.y
-        map_x = math.floor(pos_x)
-        map_y = math.floor(pos_y)
+        map_x = int(math.floor(pos_x))
+        map_y = int(math.floor(pos_y))
 
-        delta_dist_x = abs(1.0 / ray_dir_x) if ray_dir_x != 0.0 else float("inf")
-        delta_dist_y = abs(1.0 / ray_dir_y) if ray_dir_y != 0.0 else float("inf")
+        # How far the ray travels to cross 1 grid cell in X or Y
+        delta_dist_x = abs(1.0 / ray_dir_x) if ray_dir_x != 0.0 else 1e30
+        delta_dist_y = abs(1.0 / ray_dir_y) if ray_dir_y != 0.0 else 1e30
 
+        # Step direction and distance to the first grid line
         if ray_dir_x < 0.0:
             step_x = -1
             side_dist_x = (pos_x - map_x) * delta_dist_x
@@ -67,9 +77,9 @@ class Raycaster:
 
         side = 0
         wall_type = 1
-        max_steps = map_width + map_height + 16
 
-        for _ in range(max_steps):
+        # DDA loop: step cell by cell until hitting a non-zero wall
+        for _ in range(map_width + map_height + 16):
             if side_dist_x < side_dist_y:
                 side_dist_x += delta_dist_x
                 map_x += step_x
@@ -83,30 +93,32 @@ class Raycaster:
                 wall_type = 1
                 break
 
-            cell = game_map[map_y][map_x]
-            if cell != 0:
-                wall_type = cell
+            if game_map[map_y][map_x] != 0:
+                wall_type = game_map[map_y][map_x]
                 break
 
+        # Perpendicular distance prevents the fisheye effect
         if side == 0:
-            perp_wall_dist = side_dist_x - delta_dist_x
+            perp_dist = side_dist_x - delta_dist_x
         else:
-            perp_wall_dist = side_dist_y - delta_dist_y
+            perp_dist = side_dist_y - delta_dist_y
 
-        perp_wall_dist = max(perp_wall_dist, 1e-4)
+        if perp_dist < 0.0001:
+            perp_dist = 0.0001
 
+        # Exact hit point along the wall face (0.0 to 1.0) for texturing
         if side == 0:
-            wall_x = pos_y + perp_wall_dist * ray_dir_y
+            wall_x = pos_y + perp_dist * ray_dir_y
         else:
-            wall_x = pos_x + perp_wall_dist * ray_dir_x
-        wall_x -= math.floor(wall_x)
+            wall_x = pos_x + perp_dist * ray_dir_x
+        wall_x = wall_x - math.floor(wall_x)
 
-        hit_x = pos_x + perp_wall_dist * ray_dir_x
-        hit_y = pos_y + perp_wall_dist * ray_dir_y
+        hit_x = pos_x + perp_dist * ray_dir_x
+        hit_y = pos_y + perp_dist * ray_dir_y
 
         return RayHit(
             column=column,
-            distance=perp_wall_dist,
+            distance=perp_dist,
             wall_type=wall_type,
             side=side,
             wall_x=wall_x,

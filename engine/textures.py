@@ -7,16 +7,7 @@ from engine.constants import DOOR_TILE_ID
 
 
 DEFAULT_TEXTURE_SIZE = 64
-SHADE_LEVELS = 48
 REGISTRY_FILENAME = "textures.json"
-
-
-def _apply_brightness(surface, factor):
-    """Return a copy of `surface` scaled in brightness by `factor` in [0, 1]."""
-    shaded = surface.copy()
-    scale = max(0, min(255, int(round(255 * factor))))
-    shaded.fill((scale, scale, scale), special_flags=pygame.BLEND_RGB_MULT)
-    return shaded
 
 
 def discover_textures(resources_dir="resources"):
@@ -64,7 +55,7 @@ def discover_textures(resources_dir="resources"):
 
 
 def save_texture_registry(registry, resources_dir="resources"):
-    """Persist `{wall_id: filename}` mapping to `<resources_dir>/textures.json`."""
+    """Save `{wall_id: filename}` mapping to `<resources_dir>/textures.json`."""
     res_path = Path(resources_dir)
     res_path.mkdir(parents=True, exist_ok=True)
     ordered = dict(sorted(registry.items(), key=lambda kv: int(kv[0])))
@@ -75,18 +66,17 @@ def save_texture_registry(registry, resources_dir="resources"):
 
 
 def import_texture(source_path, resources_dir="resources"):
-    """Copy/convert an image into `resources_dir`, register the next ID, and return `(id, filename)`."""
+    """Copy an image into `resources_dir` as PNG, register its ID, and return `(id, filename)`."""
     src = Path(source_path)
     if not src.is_file():
         raise FileNotFoundError(f"Texture file not found: {source_path}")
 
     res_path = Path(resources_dir)
     res_path.mkdir(parents=True, exist_ok=True)
+
     registry = discover_textures(res_path)
-    # Remove synthetic fallback if resources_dir actually has no PNGs yet
     registry = {k: v for k, v in registry.items() if (res_path / v).is_file()}
 
-    # If the user selected a PNG already inside resources_dir and registered, return it
     if src.parent.resolve() == res_path.resolve() and src.suffix.lower() == ".png":
         for raw_id, filename in registry.items():
             if filename == src.name:
@@ -114,34 +104,19 @@ def import_texture(source_path, resources_dir="resources"):
 
 
 class WallTexture:
-    """Stores a wall texture and pre-shaded vertical columns for fast raycast rendering."""
+    """Holds one wall PNG surface and a darker copy for shaded wall sides."""
 
-    def __init__(self, surface, shade_levels=SHADE_LEVELS):
+    def __init__(self, surface):
         self.size = surface.get_width()
         self.surface = surface
-        self.shade_levels = shade_levels
-        self.columns = self._build_shaded_columns(surface, shade_levels)
+        self.dark_surface = surface.copy()
+        self.dark_surface.fill((180, 180, 180), special_flags=pygame.BLEND_RGB_MULT)
 
-    @staticmethod
-    def _build_shaded_columns(surface, shade_levels):
-        size = surface.get_width()
-        height = surface.get_height()
-        shaded_columns = []
-        for level in range(shade_levels):
-            factor = 1.0 - (level / max(1, shade_levels - 1)) * 0.82
-            shaded_surface = _apply_brightness(surface, factor)
-            cols = [
-                shaded_surface.subsurface((x, 0, 1, height)).copy()
-                for x in range(size)
-            ]
-            shaded_columns.append(cols)
-        return shaded_columns
-
-    def get_column(self, u, shade_index):
-        """Return a 1px-wide column surface for normalized coordinate u in [0, 1)."""
+    def get_column(self, u, side=0):
+        """Return a 1px-wide vertical strip from the texture."""
         tex_x = int(u * self.size) % self.size
-        idx = max(0, min(self.shade_levels - 1, shade_index))
-        return self.columns[idx][tex_x]
+        src = self.dark_surface if side == 1 else self.surface
+        return src.subsurface((tex_x, 0, 1, self.size))
 
 
 class TextureManager:
@@ -170,8 +145,6 @@ class TextureManager:
         surface = pygame.Surface((s, s))
         surface.fill((185, 140, 52))
         pygame.draw.rect(surface, (82, 48, 28), (5, 5, s - 10, s - 5))
-        pygame.draw.rect(surface, (62, 34, 18), (11, 11, s - 22, s // 2 - 14), 2)
-        pygame.draw.rect(surface, (62, 34, 18), (11, s // 2 + 2, s - 22, s // 2 - 12), 2)
         pygame.draw.circle(surface, (235, 195, 75), (s - 14, s // 2 + 4), max(3, s // 16))
         return WallTexture(surface)
 
@@ -207,5 +180,5 @@ class TextureManager:
         return None
 
     def get(self, wall_type):
-        """Return the WallTexture for a given wall cell value."""
+        """Return the WallTexture for a given wall ID."""
         return self.textures.get(wall_type, self.default_texture)

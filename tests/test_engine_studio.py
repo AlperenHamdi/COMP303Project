@@ -38,8 +38,8 @@ def test_main_window_loads_engine_level_and_renders_3d_preview(app):
 
     pixmap = window.preview3d.image_label.pixmap()
     assert not pixmap.isNull()
-    assert pixmap.width() == 320
-    assert pixmap.height() == 200
+    assert pixmap.width() == window.preview3d.preview_width
+    assert pixmap.height() == window.preview3d.preview_height
 
     engine_data = window.to_engine_level()
     assert engine_data is not None
