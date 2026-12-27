@@ -593,62 +593,74 @@ class MainWindow(QMainWindow):
         self.grid.setFocus()
         self.refresh_3d_preview()
 
-    def save_level(self):
-        file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Save Level",
-            str(LEVELS_DIR) if LEVELS_DIR.is_dir() else "",
-            "JSON Files (*.json)"
-        )
+    
+def save_level(self):
+    LEVELS_DIR.mkdir(parents=True, exist_ok=True)
 
-        if not file_path:
-            return
-
-        if not file_path.endswith(".json"):
-            file_path += ".json"
-
-        level_data = {
-            "rows": self.grid.rows,
-            "columns": self.grid.columns,
-            "walls": [
-                [row, column]
-                for row, column in sorted(self.grid.walls)
-            ],
-            "wall_types": {
-                f"{row},{column}": self.grid.get_wall_type((row, column))
-                for row, column in sorted(self.grid.walls)
-            },
-            "textures": dict(self.available_textures),
-            "door_target": self.door_target_selector.currentData(),
-            "player": {
-                "position": list(self.grid.player_position)
-                if self.grid.player_position is not None
-                else None,
-                "direction": self.grid.player_direction
-            }
-        }
-
-        try:
-          save_level_to_file(level_data, file_path, allow_draft=True)
-
-        except (ValueError, OSError, TypeError, KeyError) as error:
-
-          QMessageBox.warning(
+    file_path, _ = QFileDialog.getSaveFileName(
         self,
         "Save Level",
-        str(error)
+        str(LEVELS_DIR),
+        "JSON Files (*.json)"
     )
 
+    if not file_path:
         return
 
-        self.current_level_path = file_path
-        self.refresh_map_list()
+    if not file_path.lower().endswith(".json"):
+        file_path += ".json"
 
-        QMessageBox.information(
+    level_data = {
+        "rows": self.grid.rows,
+        "columns": self.grid.columns,
+        "walls": [
+            [row, column]
+            for row, column in sorted(self.grid.walls)
+        ],
+        "wall_types": {
+            f"{row},{column}": self.grid.get_wall_type((row, column))
+            for row, column in sorted(self.grid.walls)
+        },
+        "textures": dict(self.available_textures),
+        "door_target": self.door_target_selector.currentData(),
+        "player": {
+            "position": list(self.grid.player_position)
+            if self.grid.player_position is not None
+            else None,
+            "direction": self.grid.player_direction
+        }
+    }
+
+    try:
+        save_level_to_file(
+            level_data,
+            file_path,
+            allow_draft=True
+        )
+
+    except (ValueError, OSError, TypeError, KeyError) as error:
+        QMessageBox.warning(
             self,
             "Save Level",
-            "Level saved successfully."
+            str(error)
         )
+        return
+
+    # Save successful
+    self.current_level_path = file_path
+
+    # Refresh both dropdowns
+    self.refresh_map_list()
+
+    # Select the newly saved level
+    self._sync_map_selector(file_path)
+
+    QMessageBox.information(
+        self,
+        "Save Level",
+        "Level saved successfully."
+    )
+
 
     def load_level_from_path(self, file_path, show_dialog=True):
         """Load either an editor-format or engine-format JSON level into the UI."""
