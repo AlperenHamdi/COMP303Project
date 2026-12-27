@@ -5,7 +5,6 @@ DEFAULT_FOV_DEG = 66.0
 
 
 class RayHit:
-    """Stores the result of one ray hitting a wall."""
 
     def __init__(
         self,

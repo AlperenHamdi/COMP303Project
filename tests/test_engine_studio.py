@@ -172,6 +172,28 @@ def test_main_window_multi_texture_painting_and_roundtrip(app, tmp_path):
     reloaded.close()
 
 
+def test_main_window_play_uses_play_flag_when_frozen(app, monkeypatch):
+    import sys
+
+    launched = {}
+
+    def fake_popen(cmd, cwd=None):
+        launched["cmd"] = cmd
+        return object()
+
+    monkeypatch.setattr("editor.main_window.subprocess.Popen", fake_popen)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    window = MainWindow(initial_level_path="levels/example.json")
+    window.play_level()
+
+    assert launched["cmd"][0] == sys.executable
+    assert launched["cmd"][1] == "--play"
+    temp_path = Path(launched["cmd"][2])
+    temp_path.unlink(missing_ok=True)
+    window.close()
+
+
 def test_import_texture_registers_as_id_3_and_persists(app, tmp_path):
     import pygame
 

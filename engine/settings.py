@@ -1,8 +1,14 @@
 import json
 from pathlib import Path
+import sys
 
 
-SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
+if getattr(sys, "frozen", False):
+    _BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    _BASE_DIR = Path(__file__).resolve().parent.parent
+
+SETTINGS_PATH = _BASE_DIR / "settings.json"
 
 
 DEFAULT_SETTINGS = {

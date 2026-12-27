@@ -31,7 +31,10 @@ from engine.textures import discover_textures, import_texture
 from level.loader import convert_editor_level, to_editor_level
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    PROJECT_ROOT = Path(sys.executable).resolve().parent
+else:
+    PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LEVELS_DIR = PROJECT_ROOT / "levels"
 RESOURCES_DIR = PROJECT_ROOT / "resources"
 
@@ -540,9 +543,14 @@ class MainWindow(QMainWindow):
             json.dump(level, tmp, indent=2)
             temp_path = tmp.name
 
-        game_script = PROJECT_ROOT / "game.py"
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--play", temp_path]
+        else:
+            game_script = PROJECT_ROOT / "game.py"
+            cmd = [sys.executable, str(game_script), temp_path]
+
         self._active_game_process = subprocess.Popen(
-            [sys.executable, str(game_script), temp_path],
+            cmd,
             cwd=str(PROJECT_ROOT),
         )
 
